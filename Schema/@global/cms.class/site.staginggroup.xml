@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>StagingGroup</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="StagingGroupID" columntype="integer" enabled="true" guid="406db44f-db68-4f9c-99ff-3c1f0e7d1c49" isPK="true" />
+      <field column="StagingGroupGUID" columnprecision="0" columntype="guid" enabled="true" guid="169097cc-82f3-4c6d-ade2-882724f65211" />
+      <field column="StagingGroupName" columnprecision="0" columnsize="200" columntype="text" enabled="true" guid="859c77a0-f2b9-41cb-837b-e9d59dbc6d04" />
+      <field column="StagingGroupCreatedWhen" columnprecision="0" columntype="date" enabled="true" guid="275d9245-0746-4c5d-8195-22575b4c990e" />
+      <field column="StagingGroupCreatedByUserID" columnprecision="0" columntype="integer" enabled="true" guid="535fb74c-7ade-4aae-b7e9-a8d9520450ef" refobjtype="cms.user" reftype="Required" />
+      <field column="StagingGroupStatus" columnprecision="0" columnsize="50" columntype="text" defaultvalue="New" enabled="true" guid="e7e9d4e6-bafa-4130-abd1-f06df97bf150" />
+      <field column="StagingGroupStatusData" columnprecision="0" columntype="longtext" enabled="true" guid="5ca79456-9428-46dc-90cc-e356645b01d0" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>651bd21a-2fd5-4027-b11a-f359990a7de6</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>Site.StagingGroup</ClassName>
+  <ClassResourceID>
+    <CodeName>StagingGroups</CodeName>
+    <GUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>Site_StagingGroup</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

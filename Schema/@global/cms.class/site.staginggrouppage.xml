@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>StagingGroupPage</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="StagingGroupPageID" columntype="integer" enabled="true" guid="cc457f67-31d7-4019-83e8-7f0da90eb561" isPK="true" />
+      <field column="StagingGroupPageGroupID" columnprecision="0" columntype="integer" enabled="true" guid="e2e4e694-3784-492b-a229-fb12274ff9ba" />
+      <field column="StagingGroupPageWebPageGUID" columnprecision="0" columntype="guid" enabled="true" guid="d5b2e8d4-a588-4293-8573-6be93d694c22" />
+      <field column="StagingGroupPageLanguageName" columnprecision="0" columnsize="200" columntype="text" enabled="true" guid="c1e0195e-ef81-43bd-be49-c9b0ba97b469" />
+      <field column="StagingGroupPageWebsiteChannelID" columnprecision="0" columntype="integer" enabled="true" guid="f1b7a2e7-1b69-4ab2-8b5b-8e8091a08f88" refobjtype="cms.websitechannel" reftype="Required" />
+      <field column="StagingGroupPageLastCapturedWhen" columnprecision="7" columntype="datetime" enabled="true" guid="bca10983-704f-4db9-b44a-e29cfd26f68d" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>18eb7ef8-10ae-4ab2-aeed-01ca996a8e02</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>Site.StagingGroupPage</ClassName>
+  <ClassResourceID>
+    <CodeName>StagingGroups</CodeName>
+    <GUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>Site_StagingGroupPage</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>StagingGroupUserSelection</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="StagingGroupUserSelectionID" columntype="integer" enabled="true" guid="548edf57-9b3e-46eb-9216-901484e74cc0" isPK="true" />
+      <field column="StagingGroupUserSelectionUserID" columnprecision="0" columntype="integer" enabled="true" guid="a5eb2f74-f254-4ed8-b229-10f26c325b14" refobjtype="cms.user" reftype="Required" />
+      <field column="StagingGroupUserSelectionGroupID" columnprecision="0" columntype="integer" enabled="true" guid="aa5cca46-c98a-482b-a1ac-30090e7f136b" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>f04836f4-f418-4f9f-ae44-71348a1e11fc</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>Site.StagingGroupUserSelection</ClassName>
+  <ClassResourceID>
+    <CodeName>StagingGroups</CodeName>
+    <GUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>Site_StagingGroupUserSelection</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

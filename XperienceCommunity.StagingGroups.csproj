@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>StagingGroups</AssemblyName>
+    <RootNamespace>StagingGroups</RootNamespace>
+    <AdminOrgName>staginggroups</AdminOrgName>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Client/node_modules/**;artifacts/**</DefaultItemExcludes>
+    <PackageId>XperienceCommunity.StagingGroups</PackageId>
+    <Version>0.1.0-preview.8</Version>
+    <Title>Staging Groups for Xperience by Kentico</Title>
+    <Authors>Yevhen Bardyn</Authors>
+    <Description>Group pages and reusable content items for sequential Content Sync in Xperience by Kentico.</Description>
+    <PackageTags>Kentico;Xperience;XbyK;CMS;ContentSync;Staging</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Aligns the standalone project name with the XperienceCommunity package ID. This preview targets .NET 10 and was built against Xperience by Kentico 31.10.2.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Kentico.Xperience.Admin" Version="31.10.2" />
+    <PackageReference Include="Kentico.Xperience.WebApp" Version="31.10.2" />
+    <!-- Override the vulnerable version brought in through Kentico's dependencies. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <ClientFiles Include="Client/dist/**" />
+    <AdminEntryBundle Include="Client/dist/entry.kxh.*.js" />
+    <AdditionalFiles Include="@(ClientFiles)" />
+    <AdminClientPath Include="@(ClientFiles)">
+      <ProjectName>admin</ProjectName>
+    </AdminClientPath>
+    <EmbeddedResource Include="Schema/@global/cms.resource/staginggroups.xml;Schema/@global/cms.class/site.staginggroup*.xml"
+                      LogicalName="StagingGroups.Schema.%(Filename)%(Extension)" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+    <None Update="build/XperienceCommunity.StagingGroups.targets" Pack="true" PackagePath="build/XperienceCommunity.StagingGroups.targets" />
+    <None Update="Schema/repository.config" Pack="true" PackagePath="tools/schema/repository.config" />
+    <None Update="Schema/@global/cms.resource/staginggroups.xml" Pack="true" PackagePath="tools/schema/@global/cms.resource/staginggroups.xml" />
+    <None Update="Schema/@global/cms.class/site.staginggroup*.xml" Pack="true" PackagePath="tools/schema/@global/cms.class/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="RequireAdminEntryBundleForPack" BeforeTargets="GenerateNuspec">
+    <Error Condition="'@(AdminEntryBundle)' == ''" Text="The Staging Groups admin bundle is missing. Run Pack-StagingGroups.ps1 to build and pack it." />
+  </Target>
+</Project>

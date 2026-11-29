@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>StagingGroupContentItem</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="StagingGroupContentItemID" columntype="integer" enabled="true" guid="22a1375c-d23e-4473-9d20-a6fb40a8cf91" isPK="true" />
+      <field column="StagingGroupContentItemGroupID" columnprecision="0" columntype="integer" enabled="true" guid="3151d310-1137-4339-bf92-dadfb30c6b73" />
+      <field column="StagingGroupContentItemItemGUID" columnprecision="0" columntype="guid" enabled="true" guid="a3611dcf-1d53-4b56-8bfd-83471ce376e0" />
+      <field column="StagingGroupContentItemLanguageName" columnprecision="0" columnsize="200" columntype="text" enabled="true" guid="2143ded0-7549-47ed-a747-f292c792891c" />
+      <field column="StagingGroupContentItemAddedWhen" columnprecision="7" columntype="datetime" enabled="true" guid="e2e2ccef-f26b-4272-8144-0292943ba31b" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>523a615d-f1b0-4211-bdd2-78992022e5f4</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>Site.StagingGroupContentItem</ClassName>
+  <ClassResourceID>
+    <CodeName>StagingGroups</CodeName>
+    <GUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>Site_StagingGroupContentItem</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

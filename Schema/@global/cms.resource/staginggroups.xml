@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<cms.resource>
+  <ResourceDisplayName>Content Sync Groups</ResourceDisplayName>
+  <ResourceGUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</ResourceGUID>
+  <ResourceIsInDevelopment>False</ResourceIsInDevelopment>
+  <ResourceName>StagingGroups</ResourceName>
+</cms.resource>
