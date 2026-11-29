@@ -49,13 +49,3 @@ dotnet run --no-build -- --kxp-cd-restore --repository-path ./bin/Debug/net10.0/
 ```
 
 From a published deployment, run `dotnet YourHost.dll --kxp-cd-restore --repository-path ./StagingGroups.Schema` from the publish directory. Apply the version-matched schema to each participating database before starting the host with the package.
-
-## Build the preview package
-
-Install the .NET 10 SDK, Node.js 24, and PowerShell 7. Run the pack script from the directory containing `XperienceCommunity.StagingGroups.csproj`. The library, admin client, and Kentico schema are all included in this project and can be built independently of an Xperience host.
-
-```powershell
-pwsh -File ./Pack-StagingGroups.ps1
-```
-
-The script installs the locked admin client dependencies, builds the admin client, and writes the `.nupkg` to `artifacts/nuget/`. Use `-OutputDirectory` to select a different destination.
