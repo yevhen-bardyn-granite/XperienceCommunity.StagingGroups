@@ -31,6 +31,19 @@ public sealed class StagingGroupsListingPage(
 
     public override async Task ConfigurePage()
     {
+        var canSend = StagingGroupContentSync.CanSend(synchronizationOptions.Value);
+        if (!canSend)
+        {
+            PageConfiguration.Callouts ??= [];
+            PageConfiguration.Callouts.Add(new CalloutConfiguration
+            {
+                Headline = "Configure Content Sync first",
+                Content = StagingGroupContentSync.ConfigureSourceMessage,
+                Type = CalloutType.FriendlyWarning,
+                Placement = CalloutPlacement.OnDesk
+            });
+        }
+
         var activeGroup = await selections.GetCurrent();
         var activeGroupId = activeGroup?.StagingGroupID;
         PageConfiguration.ColumnConfigurations
@@ -78,7 +91,7 @@ public sealed class StagingGroupsListingPage(
                     : "Activate auto-adding — automatically add my published content to this group";
                 action.Icon = selected ? Icons.Times : Icons.Check;
             });
-        if ((await permissions.Evaluate(StagingGroupsApplication.SynchronizePermission)).Succeeded)
+        if (canSend && (await permissions.Evaluate(StagingGroupsApplication.SynchronizePermission)).Succeeded)
         {
             PageConfiguration.TableActions.AddCommandWithConfirmation(
                 label: "Sync group", command: nameof(SyncGroup), icon: Icons.ArrowLeaveSquare,
@@ -153,11 +166,9 @@ public sealed class StagingGroupsListingPage(
         {
             return response.AddErrorMessage("Select a restoration date and time in the future.");
         }
-        var source = synchronizationOptions.Value.Source;
-        if (!source.Enabled || string.IsNullOrWhiteSpace(source.Secret) || source.Secret.Length < 32 ||
-            !Uri.TryCreate(source.TargetUrl, UriKind.Absolute, out var target) || target.Scheme != Uri.UriSchemeHttps)
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
         {
-            return response.AddErrorMessage("Content synchronization is not configured. Configure this environment as a content sync source and set its next environment first.");
+            return response.AddErrorMessage(StagingGroupContentSync.ConfigureSourceMessage);
         }
 
         try

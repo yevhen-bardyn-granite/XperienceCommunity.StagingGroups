@@ -4,5 +4,7 @@ export * from './templates/staging-groups/StagingGroupName';
 import { installStagingTreeMenu } from './templates/staging-groups/stagingTreeMenu';
 import { installStagingGroupReminder } from './templates/staging-groups/StagingGroupReminder';
 
-installStagingTreeMenu();
+if (document.documentElement.dataset.stagingGroupsCanSync === 'true') {
+  installStagingTreeMenu();
+}
 installStagingGroupReminder();

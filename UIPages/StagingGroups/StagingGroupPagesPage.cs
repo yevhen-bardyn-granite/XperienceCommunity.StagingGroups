@@ -42,7 +42,8 @@ public sealed class StagingGroupPagesPage(
             .OrderByDescending(item => item.AddedWhen).ToList();
         properties.BackUrl = links.GetPath<StagingGroupsListingPage>();
         properties.CanDelete = (await permissions.Evaluate(SystemPermissions.DELETE)).Succeeded;
-        properties.CanSynchronize = (await permissions.Evaluate(StagingGroupsApplication.SynchronizePermission)).Succeeded;
+        properties.CanSynchronize = StagingGroupContentSync.CanSend(synchronizationOptions.Value) &&
+            (await permissions.Evaluate(StagingGroupsApplication.SynchronizePermission)).Succeeded;
         return properties;
     }
 
@@ -100,11 +101,9 @@ public sealed class StagingGroupPagesPage(
     [PageCommand(Permission = StagingGroupsApplication.SynchronizePermission)]
     public async Task<ICommandResponse> SyncItem(StagingGroupItemArguments item, CancellationToken cancellationToken)
     {
-        var source = synchronizationOptions.Value.Source;
-        if (!source.Enabled || string.IsNullOrWhiteSpace(source.Secret) || source.Secret.Length < 32 ||
-            !Uri.TryCreate(source.TargetUrl, UriKind.Absolute, out var target) || target.Scheme != Uri.UriSchemeHttps)
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
         {
-            return Response().AddErrorMessage("Content synchronization is not configured. Configure this environment as a content sync source and set its next environment first.");
+            return Response().AddErrorMessage(StagingGroupContentSync.ConfigureSourceMessage);
         }
 
         try

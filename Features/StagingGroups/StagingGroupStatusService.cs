@@ -50,9 +50,9 @@ public sealed class StagingGroupStatusService(
     public async Task<int> Queue(int groupId, DateTime? scheduledRestore, CancellationToken cancellationToken)
     {
         var source = synchronizationOptions.Value.Source;
-        if (!source.Enabled || !StagingSynchronizationStatusClient.IsConfigured(source.TargetUrl, source.Secret))
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
         {
-            throw new StagingGroupPageUnavailableException("Configure this environment as a Content Sync source first.");
+            throw new StagingGroupPageUnavailableException(StagingGroupContentSync.ConfigureSourceMessage);
         }
 
         var group = await groups.GetAsync(groupId, cancellationToken)
@@ -236,7 +236,7 @@ public sealed class StagingGroupStatusService(
     private bool IsOriginalTargetConfigured(StagingGroupRun run)
     {
         var source = synchronizationOptions.Value.Source;
-        return source.Enabled && StagingSynchronizationStatusClient.IsConfigured(source.TargetUrl, source.Secret)
+        return StagingGroupContentSync.CanSend(synchronizationOptions.Value)
             && string.Equals(source.TargetUrl.TrimEnd('/'), run.TargetUrl, StringComparison.Ordinal);
     }
 

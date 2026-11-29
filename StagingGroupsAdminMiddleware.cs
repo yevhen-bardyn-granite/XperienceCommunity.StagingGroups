@@ -1,5 +1,10 @@
 using System.Text;
 
+using CMS.ContentSynchronization;
+
+using Microsoft.Extensions.Options;
+
+using Site.XperienceCustomization.Features.StagingGroups;
 using Site.XperienceCustomization.Modules;
 
 namespace Site.Web.Middlewares;
@@ -10,7 +15,7 @@ namespace Site.Web.Middlewares;
 /// </summary>
 public sealed class StagingGroupsAdminMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, IOptions<ContentSynchronizationOptions> synchronizationOptions)
     {
         // Matches the administration path already used by the host middleware.
         var adminPath = new PathString("/admin");
@@ -35,10 +40,13 @@ public sealed class StagingGroupsAdminMiddleware(RequestDelegate next)
             {
                 var html = Encoding.UTF8.GetString(buffer.ToArray());
                 const string nativeBootstrap = "System.import('@kentico/xperience-admin-app');";
-                const string customBootstrap = "System.import('@kentico/xperience-admin-app').then(function () { return System.import('"
+                const string importStagingGroups = "System.import('@kentico/xperience-admin-app').then(function () { return System.import('"
                     + ClientSiteWebAdminRegistrationModule.ClientModuleName + "'); });";
                 if (html.Contains(nativeBootstrap, StringComparison.Ordinal))
                 {
+                    var customBootstrap = StagingGroupContentSync.CanSend(synchronizationOptions.Value)
+                        ? "document.documentElement.dataset.stagingGroupsCanSync = 'true';" + importStagingGroups
+                        : importStagingGroups;
                     var bytes = Encoding.UTF8.GetBytes(html.Replace(nativeBootstrap, customBootstrap, StringComparison.Ordinal));
                     context.Response.ContentLength = bytes.Length;
                     await originalBody.WriteAsync(bytes, context.RequestAborted);

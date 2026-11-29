@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using CMS.ContentSynchronization;
 using CMS.Membership;
 using CMS.Websites;
 
@@ -7,6 +8,8 @@ using Kentico.Xperience.Admin.Base.FormAnnotations;
 using Kentico.Xperience.Admin.Base.Forms.Internal;
 using Kentico.Xperience.Admin.Websites;
 using Kentico.Xperience.Admin.Websites.UIPages;
+
+using Microsoft.Extensions.Options;
 
 using Site.XperienceCustomization.Features.StagingGroups;
 using Site.XperienceCustomization.UIPages.StagingGroups;
@@ -24,6 +27,7 @@ public sealed class AddToStagingGroupPage(
     IFormItemCollectionProvider formItems,
     IFormDataBinder binder,
     IStagingGroupService groups,
+    IOptions<ContentSynchronizationOptions> synchronizationOptions,
     IPageLinkGenerator links) : ModelEditPage<AddToStagingGroupModel>(formItems, binder)
 {
     [PageParameter(typeof(WebPageUrlIdentifierPageModelBinder), typeof(WebPageLayout))]
@@ -40,6 +44,13 @@ public sealed class AddToStagingGroupPage(
     {
         PageConfiguration.Headline = "Add to staging group";
         PageConfiguration.SubmitConfiguration.Label = "Add";
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
+        {
+            PageConfiguration.EditMode = FormEditMode.Disabled;
+            PageConfiguration.ErrorMessage = StagingGroupContentSync.ConfigureSourceMessage;
+            await base.ConfigurePage();
+            return;
+        }
         try
         {
             var page = await GetPage();
@@ -62,6 +73,10 @@ public sealed class AddToStagingGroupPage(
 
     protected override async Task<ICommandResponse> ProcessFormData(AddToStagingGroupModel model, ICollection<IFormItem> formItems)
     {
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
+        {
+            return await Failure(formItems, StagingGroupContentSync.ConfigureSourceMessage);
+        }
         if (!int.TryParse(model.GroupId, NumberStyles.None, CultureInfo.InvariantCulture, out var groupId) || groupId <= 0)
         {
             return await Failure(formItems, "Select a staging group.");

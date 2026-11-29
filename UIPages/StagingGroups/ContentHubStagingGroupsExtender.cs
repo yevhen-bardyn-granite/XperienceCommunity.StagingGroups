@@ -1,6 +1,10 @@
 using System.Globalization;
 
+using CMS.ContentSynchronization;
+
 using Kentico.Xperience.Admin.Base.FormAnnotations;
+
+using Microsoft.Extensions.Options;
 
 using Site.XperienceCustomization.Features.StagingGroups;
 using Site.XperienceCustomization.UIPages.StagingGroups;
@@ -9,15 +13,20 @@ using Site.XperienceCustomization.UIPages.StagingGroups;
 
 namespace Site.XperienceCustomization.UIPages.StagingGroups;
 
-public sealed class ContentHubStagingGroupsExtender(IStagingGroupContentItemService items) : PageExtender<ContentHubList>
+public sealed class ContentHubStagingGroupsExtender(
+    IStagingGroupContentItemService items,
+    IOptions<ContentSynchronizationOptions> synchronizationOptions) : PageExtender<ContentHubList>
 {
     public override Task ConfigurePage()
     {
-        Page.PageConfiguration.MassActions.AddCommandWithConfirmation(
-            label: "Add to staging group", command: nameof(AddContentItemsToStagingGroup), icon: Icons.Boxes,
-            confirmation: "Add selected items to staging group", confirmationButton: "Add",
-            confirmationDetail: "Add the selected Content hub items in the current language to a staging group.",
-            confirmationModel: typeof(AddContentItemsToStagingGroupModel));
+        if (StagingGroupContentSync.CanSend(synchronizationOptions.Value))
+        {
+            Page.PageConfiguration.MassActions.AddCommandWithConfirmation(
+                label: "Add to staging group", command: nameof(AddContentItemsToStagingGroup), icon: Icons.Boxes,
+                confirmation: "Add selected items to staging group", confirmationButton: "Add",
+                confirmationDetail: "Add the selected Content hub items in the current language to a staging group.",
+                confirmationModel: typeof(AddContentItemsToStagingGroupModel));
+        }
         return base.ConfigurePage();
     }
 
@@ -26,6 +35,10 @@ public sealed class ContentHubStagingGroupsExtender(IStagingGroupContentItemServ
         IEnumerable<int> identifiers, AddContentItemsToStagingGroupModel model, CancellationToken cancellationToken)
     {
         var response = ResponseFrom(new MassActionResult(reload: false));
+        if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
+        {
+            return response.AddErrorMessage(StagingGroupContentSync.ConfigureSourceMessage);
+        }
         if (!int.TryParse(model.GroupId, NumberStyles.None, CultureInfo.InvariantCulture, out var groupId) || groupId <= 0)
         {
             return response.AddErrorMessage("Select a staging group.");
