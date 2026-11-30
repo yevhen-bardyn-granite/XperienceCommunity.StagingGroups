@@ -152,6 +152,7 @@ public sealed class StagingGroupStatusService(
             if (item is null || !StagingGroupRunPresentation.NeedsReconciliation(item)) return;
 
             item.Error = "An administrator closed this run after checking the native Content Sync jobs.";
+            run.ConnectionError = null;
             run.Failed = true;
             resolved = true;
         }, cancellationToken);
@@ -244,21 +245,21 @@ public sealed class StagingGroupStatusService(
     {
         if (!IsOriginalTargetConfigured(run))
         {
-            if (run.ConnectionError is null)
+            const string configurationError = "This run is paused until its original Content Sync target is configured.";
+            if (run.ConnectionError != configurationError)
             {
                 await UpdateRun(groupId, run.Id, current =>
-                    current.ConnectionError = "This run is paused until its original Content Sync target is configured.",
-                    cancellationToken);
+                    current.ConnectionError = configurationError, cancellationToken);
             }
             return;
-        }
-        if (run.ConnectionError is not null)
-        {
-            await UpdateRun(groupId, run.Id, current => current.ConnectionError = null, cancellationToken);
         }
 
         var secret = synchronizationOptions.Value.Source.Secret;
         var index = run.Items.FindIndex(item => !item.Restored);
+        if (run.ConnectionError is not null && (index < 0 || run.Items[index].JobId is null))
+        {
+            await UpdateRun(groupId, run.Id, current => current.ConnectionError = null, cancellationToken);
+        }
         if (index < 0)
         {
             await Merge(groupId, run, secret, cancellationToken);
@@ -268,30 +269,51 @@ public sealed class StagingGroupStatusService(
         var item = run.Items[index];
         if (item.JobId is { } jobId)
         {
-            var target = await StagingSynchronizationStatusClient.GetStatus(run.TargetUrl, secret, jobId, cancellationToken);
-            var failed = target?.Failed == true
-                || (target?.Status is "Missing" or "Unknown") && item.TargetStatus is null
-                    && await synchronization.HasFailed(jobId, cancellationToken);
+            StagingSynchronizationStatusClient.TargetStatus? target = null;
+            try
+            {
+                target = await StagingSynchronizationStatusClient.GetStatus(run.TargetUrl, secret, jobId, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
+                exception is HttpRequestException or OperationCanceledException or IOException or JsonException)
+            {
+                logger.LogWarning(exception, "Could not read target status for Kentico job {JobId} in staging group {GroupId}",
+                    jobId, groupId);
+            }
+
+            var targetUnavailable = string.IsNullOrWhiteSpace(target?.Status);
+            var targetFailed = target?.Failed == true;
+            // Source-side failures can occur before the target receives the job.
+            // Once the target has acknowledged a job, it remains authoritative.
+            var sourceFailed = (targetUnavailable || target?.Status is "Missing" or "Unknown") && item.TargetStatus is null
+                && await synchronization.HasFailed(jobId, cancellationToken);
+            var failed = targetFailed || sourceFailed;
+            var connectionError = targetUnavailable && !failed
+                ? "Unable to check restoration status on the target. The group will check again."
+                : null;
             var latestStart = index == 0 && run.ScheduledUtc > item.SubmittedUtc ? run.ScheduledUtc : item.SubmittedUtc;
-            var unconfirmed = (target is null || target.Status is "Missing" or "Unknown" or "PollingTimeout")
+            var unconfirmed = !failed && (targetUnavailable || target?.Status is "Missing" or "Unknown" or "PollingTimeout")
                 && latestStart is { } time && DateTime.UtcNow - time >= TimeSpan.FromHours(2);
-            var observedStatus = target?.Status is null or "Missing" or "Unknown" or "PollingTimeout"
-                ? item.TargetStatus : target.Status;
+            var observedStatus = targetUnavailable || target?.Status is "Missing" or "Unknown" or "PollingTimeout"
+                ? item.TargetStatus : target?.Status;
             if (target?.Completed != true && !failed && observedStatus == item.TargetStatus
-                && item.StatusUnconfirmed == unconfirmed) return;
+                && item.StatusUnconfirmed == unconfirmed && run.ConnectionError == connectionError) return;
 
             StagingGroupRun? advanced = null;
             await UpdateRun(groupId, run.Id, current =>
             {
                 var step = current.Items[index];
                 if (step.JobId != jobId || step.Restored) return;
+                current.ConnectionError = connectionError;
                 step.TargetStatus = observedStatus;
                 step.StatusUnconfirmed = unconfirmed;
                 if (failed)
                 {
                     logger.LogWarning("Kentico job {JobId} failed for staging group {GroupId} run {RunId}",
                         jobId, groupId, run.Id);
-                    step.Error = "Kentico reported a synchronization failure. Check Content synchronization for details.";
+                    step.Error = targetFailed
+                        ? "Kentico reported a restoration failure. Check the target Event log for details."
+                        : "Kentico reported a synchronization failure on the source. Check the source Event log for details.";
                     current.Failed = true;
                 }
                 else if (target?.Completed == true)
