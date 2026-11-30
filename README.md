@@ -6,13 +6,9 @@ Licensed under the MIT License. [Source repository](https://github.com/yevhen-ba
 
 ## Install into an Xperience host
 
-1. Add the feed containing the preview package to your NuGet sources. For a package built locally, use the absolute path to this project's `artifacts/nuget` directory as the feed. Keep your existing NuGet sources enabled so restore can resolve the Kentico dependencies. Run this command in each participating Xperience host project directory.
+Install [`XperienceCommunity.StagingGroups`](https://www.nuget.org/packages/XperienceCommunity.StagingGroups) in each participating Xperience host, then follow these steps.
 
-   ```powershell
-   dotnet package add XperienceCommunity.StagingGroups --version 0.1.0-preview.10
-   ```
-
-2. Register the package controllers in `Program.cs`. Add `.AddStagingGroups()` to your existing MVC registration. Keep your host's normal Kentico route mapping and `app.MapControllers()`.
+1. Register the package controllers in `Program.cs`. Add `.AddStagingGroups()` to your existing MVC registration. Keep your host's normal Kentico route mapping and `app.MapControllers()`.
 
    ```csharp
    using StagingGroups;
@@ -22,9 +18,9 @@ Licensed under the MIT License. [Source repository](https://github.com/yevhen-ba
 
    For the active-group reminder and the website tree menu action, add `app.UseStagingGroupsAdminEnhancements()` after `app.UseAuthentication()` and before `app.UseKentico()`. These enhancements depend on the admin shell tested with this preview.
 
-3. Configure native [Kentico Content Sync](https://docs.kentico.com/documentation/developers-and-admins/configuration/content-sync-configuration) for the Source and Target. Supply the target HTTPS URL and matching secret through your host's configuration. The website page and Content Hub add-to-group actions become available on environments configured to send content.
+2. Configure native [Kentico Content Sync](https://docs.kentico.com/documentation/developers-and-admins/configuration/content-sync-configuration) for the Source and Target. Supply the target HTTPS URL and matching secret through your host's configuration. The website page and Content Hub add-to-group actions become available on environments configured to send content.
 
-4. Start each host. The package automatically installs the module and its four CMS classes during Kentico initialization. On later starts it adds any missing fields while preserving group records and memberships. Open **Content management → Staging groups** and grant the relevant roles access.
+3. Start each host. The package automatically installs the module and its four CMS classes during Kentico initialization. On later starts it adds any missing fields while preserving group records and memberships. Open **Content management → Staging groups** and grant the relevant roles access.
 
 The package includes the compiled admin client. Package consumers build only their .NET project.
 

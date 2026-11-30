@@ -65,8 +65,8 @@ public sealed class ContentHubStagingGroupsExtender(
 [CommandConfirmationModel]
 public sealed class AddContentItemsToStagingGroupModel
 {
-    [SingleGeneralSelectorComponent(typeof(StagingGroupSelectorDataProvider), Label = "Staging group", Order = 1,
-        Placeholder = "Search staging groups")]
+    [DropDownComponent(Label = "Staging group", Order = 1, Placeholder = "Select a staging group",
+        DataProviderType = typeof(StagingGroupSelectorDataProvider))]
     [RequiredValidationRule]
     public string GroupId { get; set; } = string.Empty;
 }

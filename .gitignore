@@ -2,6 +2,6 @@ bin/
 obj/
 artifacts/
 .vs/
-Client/dist/
-Client/node_modules/
-Schema/.lock/
+**/Client/dist/
+**/Client/node_modules/
+**/Schema/.lock/

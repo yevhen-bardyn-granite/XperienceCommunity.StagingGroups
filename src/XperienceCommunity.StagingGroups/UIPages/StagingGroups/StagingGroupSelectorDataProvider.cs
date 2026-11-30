@@ -9,10 +9,11 @@ using Site.XperienceCustomization.Classes.StagingGroup;
 namespace Site.XperienceCustomization.UIPages.StagingGroups;
 
 /// <summary>
-/// Shared native searchable picker for manual page and Content hub membership.
+/// Supplies staging groups to the website page picker and the Content hub confirmation dropdown.
 /// Values remain group IDs, so duplicate display names cannot select the wrong group.
 /// </summary>
-public sealed class StagingGroupSelectorDataProvider(IInfoProvider<StagingGroupInfo> groups) : IGeneralSelectorDataProvider
+public sealed class StagingGroupSelectorDataProvider(IInfoProvider<StagingGroupInfo> groups)
+    : IGeneralSelectorDataProvider, IDropDownOptionsProvider
 {
     private const int PageSize = 20;
 
@@ -20,14 +21,12 @@ public sealed class StagingGroupSelectorDataProvider(IInfoProvider<StagingGroupI
         string searchTerm, int pageIndex, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
-        var query = groups.Get();
+        var query = GetOrderedGroups();
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query.WhereContains(nameof(StagingGroupInfo.StagingGroupName), searchTerm.Trim());
         }
-        // Deterministic ordering keeps page boundaries stable for duplicate names.
-        query.OrderBy($"{nameof(StagingGroupInfo.StagingGroupName)}, {nameof(StagingGroupInfo.StagingGroupID)}")
-            .Page(pageIndex, PageSize);
+        query.Page(pageIndex, PageSize);
         var page = await query.GetEnumerableTypedResultAsync(cancellationToken: cancellationToken);
         return new PagedSelectListItems<string>
         {
@@ -35,6 +34,13 @@ public sealed class StagingGroupSelectorDataProvider(IInfoProvider<StagingGroupI
             NextPageAvailable = query.NextPageAvailable
         };
     }
+
+    public async Task<IEnumerable<DropDownOptionItem>> GetOptionItems() =>
+        (await GetOrderedGroups().GetEnumerableTypedResultAsync()).Select(group => new DropDownOptionItem
+        {
+            Value = group.StagingGroupID.ToString(CultureInfo.InvariantCulture),
+            Text = group.StagingGroupName
+        });
 
     public async Task<IEnumerable<ObjectSelectorListItem<string>>> GetSelectedItemsAsync(
         IEnumerable<string> selectedValues, CancellationToken cancellationToken)
@@ -50,6 +56,10 @@ public sealed class StagingGroupSelectorDataProvider(IInfoProvider<StagingGroupI
             ? [new ObjectSelectorListItem<string> { Value = value, Text = "Group no longer available", IsValid = false }]
             : [ToItem(group)];
     }
+
+    // Deterministic ordering keeps page boundaries stable for duplicate names.
+    private ObjectQuery<StagingGroupInfo> GetOrderedGroups() => groups.Get()
+        .OrderBy($"{nameof(StagingGroupInfo.StagingGroupName)}, {nameof(StagingGroupInfo.StagingGroupID)}");
 
     private static ObjectSelectorListItem<string> ToItem(StagingGroupInfo group) => new()
     {

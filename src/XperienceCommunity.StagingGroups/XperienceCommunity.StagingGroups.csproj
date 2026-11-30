@@ -6,9 +6,9 @@
     <AssemblyName>StagingGroups</AssemblyName>
     <RootNamespace>StagingGroups</RootNamespace>
     <AdminOrgName>staginggroups</AdminOrgName>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Client/node_modules/**;artifacts/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Client/node_modules/**</DefaultItemExcludes>
     <PackageId>XperienceCommunity.StagingGroups</PackageId>
-    <Version>0.1.0-preview.10</Version>
+    <Version>0.1.0-preview.11</Version>
     <Title>Staging Groups for Xperience by Kentico</Title>
     <Authors>Yevhen Bardyn</Authors>
     <Description>Group pages and reusable content items for sequential Content Sync in Xperience by Kentico.</Description>
@@ -19,7 +19,7 @@
     <RepositoryUrl>https://github.com/yevhen-bardyn-granite/XperienceCommunity.StagingGroups</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Hides the add-to-group actions until outgoing Content Sync is configured and shows setup guidance in the Staging Groups application.</PackageReleaseNotes>
+    <PackageReleaseNotes>Fixes loading staging groups in the Content Hub bulk add dialog and simplifies the installation guide.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -35,8 +35,8 @@
     </AdminClientPath>
     <EmbeddedResource Include="Schema/@global/cms.resource/staginggroups.xml;Schema/@global/cms.class/site.staginggroup*.xml"
                       LogicalName="StagingGroups.Schema.%(Filename)%(Extension)" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
-    <None Update="LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Update="build/XperienceCommunity.StagingGroups.targets" Pack="true" PackagePath="build/XperienceCommunity.StagingGroups.targets" />
     <None Update="Schema/repository.config" Pack="true" PackagePath="tools/schema/repository.config" />
     <None Update="Schema/@global/cms.resource/staginggroups.xml" Pack="true" PackagePath="tools/schema/@global/cms.resource/staginggroups.xml" />

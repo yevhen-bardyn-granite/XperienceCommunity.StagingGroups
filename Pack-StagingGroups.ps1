@@ -5,8 +5,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+$projectDirectory = Join-Path $PSScriptRoot 'src/XperienceCommunity.StagingGroups'
 
-Push-Location -LiteralPath (Join-Path $PSScriptRoot 'Client')
+Push-Location -LiteralPath (Join-Path $projectDirectory 'Client')
 try {
     npm ci --prefer-offline --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Restoring the admin client dependencies failed.' }
@@ -17,5 +18,5 @@ try {
     Pop-Location
 }
 
-dotnet pack (Join-Path $PSScriptRoot 'XperienceCommunity.StagingGroups.csproj') --configuration Release --output $OutputDirectory
+dotnet pack (Join-Path $projectDirectory 'XperienceCommunity.StagingGroups.csproj') --configuration Release --output $OutputDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Packing Staging Groups failed.' }
