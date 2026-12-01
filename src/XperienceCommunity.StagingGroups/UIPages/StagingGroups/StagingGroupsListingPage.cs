@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 using Site.XperienceCustomization.Classes.StagingGroup;
 using Site.XperienceCustomization.Features.StagingGroups;
-using Site.XperienceCustomization.Modules;
+using StagingGroups.Modules;
 using Site.XperienceCustomization.UIPages.StagingGroups;
 
 [assembly: UIPage(typeof(StagingGroupsApplication), "list", typeof(StagingGroupsListingPage),
@@ -47,7 +47,7 @@ public sealed class StagingGroupsListingPage(
         var activeGroup = await selections.GetCurrent();
         var activeGroupId = activeGroup?.StagingGroupID;
         PageConfiguration.ColumnConfigurations
-            .AddComponentColumn(nameof(StagingGroupInfo.StagingGroupName), ClientSiteWebAdminRegistrationModule.ClientModuleName + "/StagingGroupName", "Group",
+            .AddComponentColumn(nameof(StagingGroupInfo.StagingGroupName), XperienceCommunityStagingGroupsAdminRegistrationModule.ClientModuleName + "/StagingGroupName", "Group",
                 searchable: true,
                 modelRetriever: (value, row) => new StagingGroupNameCellProperties
                 {

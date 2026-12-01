@@ -5,7 +5,7 @@ using CMS.ContentSynchronization;
 using Microsoft.Extensions.Options;
 
 using Site.XperienceCustomization.Features.StagingGroups;
-using Site.XperienceCustomization.Modules;
+using StagingGroups.Modules;
 
 namespace Site.Web.Middlewares;
 
@@ -41,7 +41,7 @@ public sealed class StagingGroupsAdminMiddleware(RequestDelegate next)
                 var html = Encoding.UTF8.GetString(buffer.ToArray());
                 const string nativeBootstrap = "System.import('@kentico/xperience-admin-app');";
                 const string importStagingGroups = "System.import('@kentico/xperience-admin-app').then(function () { return System.import('"
-                    + ClientSiteWebAdminRegistrationModule.ClientModuleName + "'); });";
+                    + XperienceCommunityStagingGroupsAdminRegistrationModule.ClientModuleName + "'); });";
                 if (html.Contains(nativeBootstrap, StringComparison.Ordinal))
                 {
                     var customBootstrap = StagingGroupContentSync.CanSend(synchronizationOptions.Value)

@@ -1,12 +1,12 @@
-﻿using CMS;
+using CMS;
 
-using Site.XperienceCustomization.Modules;
+using StagingGroups.Modules;
 
-[assembly: RegisterModule(typeof(ClientSiteWebAdminRegistrationModule))]
+[assembly: RegisterModule(typeof(XperienceCommunityStagingGroupsAdminRegistrationModule))]
 
-namespace Site.XperienceCustomization.Modules;
+namespace StagingGroups.Modules;
 
-public class ClientSiteWebAdminRegistrationModule() : AdminModule(nameof(ClientSiteWebAdminRegistrationModule))
+public class XperienceCommunityStagingGroupsAdminRegistrationModule() : AdminModule(nameof(XperienceCommunityStagingGroupsAdminRegistrationModule))
 {
     private const string Organization = "staginggroups";
     private const string ProjectName = "admin";

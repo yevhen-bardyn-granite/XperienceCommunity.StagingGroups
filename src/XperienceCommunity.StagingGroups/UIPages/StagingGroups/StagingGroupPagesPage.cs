@@ -7,11 +7,11 @@ using Microsoft.Extensions.Options;
 
 using Site.XperienceCustomization.Classes.StagingGroup;
 using Site.XperienceCustomization.Features.StagingGroups;
-using Site.XperienceCustomization.Modules;
+using StagingGroups.Modules;
 using Site.XperienceCustomization.UIPages.StagingGroups;
 
 [assembly: UIPage(typeof(StagingGroupsListingPage), PageParameterConstants.PARAMETERIZED_SLUG,
-    typeof(StagingGroupPagesPage), "Group items", ClientSiteWebAdminRegistrationModule.ClientModuleName + "/StagingGroupPages", 20)]
+    typeof(StagingGroupPagesPage), "Group items", XperienceCommunityStagingGroupsAdminRegistrationModule.ClientModuleName + "/StagingGroupPages", 20)]
 
 namespace Site.XperienceCustomization.UIPages.StagingGroups;
 
