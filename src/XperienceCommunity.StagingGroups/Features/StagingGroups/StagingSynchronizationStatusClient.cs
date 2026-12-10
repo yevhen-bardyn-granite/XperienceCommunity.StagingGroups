@@ -9,6 +9,7 @@ namespace Site.XperienceCustomization.Features.StagingGroups;
 public static class StagingSynchronizationStatusClient
 {
     public const string GroupMergeRoute = "api/staging-groups/v1/merge";
+    public const string GroupMergeWithReferencesRoute = "api/staging-groups/v2/merge";
 
     private static readonly HttpClient Client = CreateClient(TimeSpan.FromSeconds(10));
     private static readonly HttpClient MergeClient = CreateClient(TimeSpan.FromMinutes(2));
@@ -50,15 +51,18 @@ public static class StagingSynchronizationStatusClient
         CancellationToken cancellationToken)
     {
         if (!IsConfigured(targetUrl, secret)) return "The target connection is unavailable.";
-        using var request = CreateRequest(HttpMethod.Post, targetUrl, GroupMergeRoute, secret);
+        var route = transfer.References is { Count: > 0 } ? GroupMergeWithReferencesRoute : GroupMergeRoute;
+        using var request = CreateRequest(HttpMethod.Post, targetUrl, route, secret);
         request.Content = JsonContent.Create(transfer);
         using var response = await MergeClient.SendAsync(request, cancellationToken);
         if (response.StatusCode == System.Net.HttpStatusCode.NoContent) return null;
         return response.StatusCode switch
         {
-            System.Net.HttpStatusCode.Conflict => "The target has ambiguous group names or a missing member. Check the target application log.",
+            System.Net.HttpStatusCode.Conflict => "The target could not apply the group or its references. Check the target application log.",
             System.Net.HttpStatusCode.Locked => "The target staging group is locked by an active sync run. The group update will be retried.",
             System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden => "The target rejected the group sync credentials.",
+            System.Net.HttpStatusCode.NotFound when route == GroupMergeWithReferencesRoute =>
+                "The target does not support restoring mixed-language group references. Update Staging Groups on the target and retry.",
             System.Net.HttpStatusCode.NotFound => "The group merge endpoint is unavailable on the target.",
             _ => $"The target group update returned HTTP {(int)response.StatusCode}."
         };

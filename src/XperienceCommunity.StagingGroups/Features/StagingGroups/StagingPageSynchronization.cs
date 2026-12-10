@@ -24,11 +24,12 @@ public interface IStagingPageSynchronization
     Task<StagingSyncProgress> GetProgress(Guid synchronizationGuid, CancellationToken cancellationToken);
     Task<bool> HasFailed(Guid synchronizationGuid, CancellationToken cancellationToken);
     Task<List<StagingGroupRunItem>> PrepareGroup(int groupId, CancellationToken cancellationToken);
-    Task<Guid> StartQueued(StagingGroupRunItem item, UserInfo actor, string culture, DateTime? scheduledRestore,
+    Task<StagingQueuedSync> StartQueued(StagingGroupRunItem item, StagingGroupRun run, UserInfo actor, DateTime? scheduledRestore,
         CancellationToken cancellationToken);
 }
 
 public sealed record StagingSyncStarted(bool Success, Guid SynchronizationGuid);
+public sealed record StagingQueuedSync(Guid JobId, IReadOnlyList<StagingGroupTransferReference>? References);
 public sealed record StagingSyncProgress(string Status, string Title, string Description, bool Finished);
 // These core types are publicly accessible in 31.8.4, but belong to Kentico's
 // Internal namespaces. Keep the dependency here and recheck it after upgrades.
@@ -36,6 +37,7 @@ public sealed record StagingSyncProgress(string Status, string Title, string Des
 public sealed class StagingPageSynchronization(
     ISynchronizationService synchronization,
     IInfoProvider<ContentItemCommonDataInfo> commonData,
+    IInfoProvider<ContentItemReferenceInfo> references,
     IInfoProvider<ContentLanguageInfo> languages,
     IInfoProvider<WebPageItemInfo> webPages,
     IInfoProvider<ContentItemInfo> itemsByGuid,
@@ -58,7 +60,7 @@ public sealed class StagingPageSynchronization(
             if (!await staging.CanSynchronizePage(page, cancellationToken)) throw new ForbiddenAccessException();
             items.Add(await PrepareItem(entry.StagingGroupPageID, StagingGroupItemKinds.Page,
                 entry.StagingGroupPageWebPageGUID, page.Language, page.Metadata.ContentItemID,
-                page.Metadata.WebsiteChannelID, cancellationToken));
+                page.Metadata.WebsiteChannelID, page.DisplayName, page.Metadata.TreePath, cancellationToken));
         }
         foreach (var entry in (await contentMemberships.GetMemberships(groupId, cancellationToken))
                      .OrderBy(entry => entry.StagingGroupContentItemID))
@@ -67,13 +69,13 @@ public sealed class StagingPageSynchronization(
             if (!await contentMemberships.CanSynchronize(item)) throw new ForbiddenAccessException();
             items.Add(await PrepareItem(entry.StagingGroupContentItemID, StagingGroupItemKinds.ContentItem,
                 entry.StagingGroupContentItemItemGUID, item.Language, item.Metadata.ContentItemID,
-                item.Metadata.WorkspaceId, cancellationToken));
+                item.Metadata.WorkspaceId, item.DisplayName, string.Empty, cancellationToken));
         }
         return items;
     }
 
     private async Task<StagingGroupRunItem> PrepareItem(int membershipId, string kind, Guid guid,
-        string language, int contentItemId, int contentScopeId, CancellationToken cancellationToken)
+        string language, int contentItemId, int contentScopeId, string title, string path, CancellationToken cancellationToken)
     {
         var languageId = await GetLanguageId(language, cancellationToken);
         await GetEligibleContent(contentItemId, languageId, cancellationToken);
@@ -83,12 +85,62 @@ public sealed class StagingPageSynchronization(
             MembershipId = membershipId,
             ContentItemId = contentItemId,
             LanguageId = languageId,
-            ContentScopeId = contentScopeId
+            ContentScopeId = contentScopeId,
+            Title = title,
+            Path = path
         };
     }
 
-    public async Task<Guid> StartQueued(StagingGroupRunItem item, UserInfo actor, string culture,
+    public async Task<StagingQueuedSync> StartQueued(StagingGroupRunItem item, StagingGroupRun run, UserInfo actor,
         DateTime? scheduledRestore, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StagingGroupRunItem> selection = run.UseSharedJob ? run.Items : [item];
+        var content = new List<ContentItemCommonDataInfo>();
+        foreach (var member in selection)
+        {
+            content.AddRange(await GetApprovedContent(member, cancellationToken));
+        }
+
+        var crossLanguageReferences = await GetCrossLanguageReferences(selection, content, cancellationToken);
+        var job = await Create(content, selection.Select(member => member.ContentItemId).Distinct().ToArray(),
+            item.LanguageId, actor, run.Culture, scheduledRestore, run.IncludeDependencies, run.HasGroupHistory,
+            cancellationToken);
+        return new(job, crossLanguageReferences);
+    }
+
+    private async Task<IReadOnlyList<StagingGroupTransferReference>?> GetCrossLanguageReferences(
+        IReadOnlyList<StagingGroupRunItem> selection, IReadOnlyList<ContentItemCommonDataInfo> versions,
+        CancellationToken cancellationToken)
+    {
+        // Kentico's selected-dependencies graph omits links whose targets have no version in the source language.
+        if (selection.All(member => member.LanguageId == selection[0].LanguageId)) return null;
+
+        var membersByContent = selection.ToLookup(member => member.ContentItemId);
+        var result = new List<StagingGroupTransferReference>();
+        foreach (var batch in versions.Chunk(250))
+        {
+            var byId = batch.ToDictionary(version => version.ContentItemCommonDataID);
+            var links = await references.Get()
+                .WhereIn(nameof(ContentItemReferenceInfo.ContentItemReferenceSourceCommonDataID), byId.Keys.ToArray())
+                .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken);
+            foreach (var link in links)
+            {
+                var version = byId[link.ContentItemReferenceSourceCommonDataID];
+                var targets = membersByContent[link.ContentItemReferenceTargetItemID];
+                var target = targets.FirstOrDefault();
+                if (target is null || targets.Any(member => member.LanguageId == version.ContentItemCommonDataContentLanguageID))
+                    continue;
+
+                var source = membersByContent[version.ContentItemCommonDataContentItemID]
+                    .First(member => member.LanguageId == version.ContentItemCommonDataContentLanguageID);
+                result.Add(new(source.Member, version.ContentItemCommonDataGUID, target.Member,
+                    link.ContentItemReferenceGroupGUID, link.ContentItemReferenceGUID));
+            }
+        }
+        return result.Count == 0 ? null : result;
+    }
+
+    private async Task<ContentItemCommonDataInfo[]> GetApprovedContent(StagingGroupRunItem item, CancellationToken cancellationToken)
     {
         // The editor authorized this specific content and scope when queuing the run.
         var language = await languages.GetAsync(item.LanguageId, cancellationToken);
@@ -106,8 +158,7 @@ public sealed class StagingPageSynchronization(
         {
             throw new StagingGroupPageUnavailableException("The approved content was moved or removed. Start a new group sync.");
         }
-        var content = await GetEligibleContent(item.ContentItemId, item.LanguageId, cancellationToken);
-        return await Create(content, item.ContentItemId, item.LanguageId, actor, culture, scheduledRestore, cancellationToken);
+        return await GetEligibleContent(item.ContentItemId, item.LanguageId, cancellationToken);
     }
 
     public Task<StagingSyncStarted> Start(StagingPage page, CancellationToken cancellationToken) =>
@@ -134,8 +185,8 @@ public sealed class StagingPageSynchronization(
         var languageId = await GetLanguageId(languageName, cancellationToken);
         var items = await GetEligibleContent(contentItemId, languageId, cancellationToken);
         var user = await users.Get();
-        var guid = await Create(items, contentItemId, languageId, user, CultureInfo.CurrentUICulture.Name,
-            scheduledRestore, cancellationToken);
+        var guid = await Create(items, [contentItemId], languageId, user, CultureInfo.CurrentUICulture.Name,
+            scheduledRestore, includeDependencies: true, hasGroupHistory: false, cancellationToken);
         return new(true, guid);
     }
 
@@ -147,7 +198,7 @@ public sealed class StagingPageSynchronization(
             ?? throw new StagingGroupPageUnavailableException("The saved language is no longer available.");
     }
 
-    private async Task<BaseInfo[]> GetEligibleContent(int contentItemId, int languageId, CancellationToken cancellationToken)
+    private async Task<ContentItemCommonDataInfo[]> GetEligibleContent(int contentItemId, int languageId, CancellationToken cancellationToken)
     {
         // Match the native selection of published or unpublished common data.
         var items = (await commonData.Get()
@@ -156,7 +207,7 @@ public sealed class StagingPageSynchronization(
             .And(where => where
                 .WhereEquals(nameof(ContentItemCommonDataInfo.ContentItemCommonDataVersionStatus), VersionStatus.Published)
                 .Or().WhereEquals(nameof(ContentItemCommonDataInfo.ContentItemCommonDataVersionStatus), VersionStatus.Unpublished))
-            .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken)).Cast<BaseInfo>().ToArray();
+            .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken)).ToArray();
         if (items.Length == 0)
         {
             throw new StagingGroupPageUnavailableException("This item has no eligible published content in the saved language. Publish it before synchronizing.");
@@ -164,11 +215,13 @@ public sealed class StagingPageSynchronization(
         return items;
     }
 
-    private Task<Guid> Create(BaseInfo[] items, int contentItemId, int languageId, UserInfo user, string culture,
-        DateTime? scheduledRestore, CancellationToken cancellationToken) =>
-        synchronization.Create(() => items, user.UserName, user.UserID, languageId, culture,
-            includeLinkedForms: false, scheduledRestore: scheduledRestore, withSelectedDependencies: false,
-            synchronizationIdentifiers: [contentItemId], cancellationToken: cancellationToken);
+    private Task<Guid> Create(IReadOnlyCollection<BaseInfo> items, IReadOnlyCollection<int> contentItemIds,
+        int languageId, UserInfo user, string culture,
+        DateTime? scheduledRestore, bool includeDependencies, bool hasGroupHistory, CancellationToken cancellationToken) =>
+        StagingGroupSyncHistoryCapture.FromStagingGroups(hasGroupHistory, () =>
+            synchronization.Create(() => items, user.UserName, user.UserID, languageId, culture,
+                includeLinkedForms: false, scheduledRestore: scheduledRestore, withSelectedDependencies: !includeDependencies,
+                synchronizationIdentifiers: contentItemIds, cancellationToken: cancellationToken));
 
     public async Task<bool> HasFailed(Guid synchronizationGuid, CancellationToken cancellationToken)
     {

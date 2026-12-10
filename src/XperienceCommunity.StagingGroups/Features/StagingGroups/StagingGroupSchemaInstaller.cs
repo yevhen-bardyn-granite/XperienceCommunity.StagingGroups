@@ -18,6 +18,7 @@ internal sealed class StagingGroupSchemaInstaller(
         "site.staginggroup.xml",
         "site.staginggrouppage.xml",
         "site.staginggroupcontentitem.xml",
+        "site.staginggroupsynchistory.xml",
         "site.staginggroupuserselection.xml"
     ];
 

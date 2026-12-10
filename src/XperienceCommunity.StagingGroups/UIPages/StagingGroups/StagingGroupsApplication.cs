@@ -17,8 +17,10 @@ namespace Site.XperienceCustomization.UIPages.StagingGroups;
 [UIPermission(SystemPermissions.CREATE)]
 [UIPermission(SystemPermissions.DELETE)]
 [UIPermission(StagingGroupsApplication.SynchronizePermission)]
+[UIPermission(StagingGroupsApplication.ViewSyncHistoryPermission)]
 public sealed class StagingGroupsApplication : ApplicationPage
 {
     public const string Identifier = "Site.StagingGroups";
     public const string SynchronizePermission = "Synchronize";
+    public const string ViewSyncHistoryPermission = "ViewSyncHistory";
 }

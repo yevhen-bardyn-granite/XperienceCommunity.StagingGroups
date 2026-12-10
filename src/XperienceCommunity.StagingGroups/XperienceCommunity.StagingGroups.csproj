@@ -8,10 +8,10 @@
     <AdminOrgName>staginggroups</AdminOrgName>
     <DefaultItemExcludes>$(DefaultItemExcludes);Client/node_modules/**</DefaultItemExcludes>
     <PackageId>XperienceCommunity.StagingGroups</PackageId>
-    <Version>0.1.0-preview.13</Version>
+    <Version>0.1.0-preview.18</Version>
     <Title>Staging Groups for Xperience by Kentico</Title>
     <Authors>Yevhen Bardyn</Authors>
-    <Description>Group pages and reusable content items for sequential Content Sync in Xperience by Kentico.</Description>
+    <Description>Group pages and reusable content items for Content Sync in Xperience by Kentico.</Description>
     <PackageTags>Kentico;Xperience;XbyK;CMS;ContentSync;Staging</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) 2026 yevhen-bardyn-granite</Copyright>
@@ -19,14 +19,12 @@
     <RepositoryUrl>https://github.com/yevhen-bardyn-granite/XperienceCommunity.StagingGroups</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Uses a package-specific Kentico admin module name to prevent startup collisions with host admin modules.</PackageReleaseNotes>
+    <PackageReleaseNotes>Adds sync scope selection, restores in-group references, and adds searchable group run history with a Details action. Targets Xperience by Kentico 31.11.0 and .NET 10.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Kentico.Xperience.Admin" Version="31.10.2" />
-    <PackageReference Include="Kentico.Xperience.WebApp" Version="31.10.2" />
-    <!-- Override the vulnerable version brought in through Kentico's dependencies. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="Kentico.Xperience.Admin" Version="31.11.0" />
+    <PackageReference Include="Kentico.Xperience.WebApp" Version="31.11.0" />
     <ClientFiles Include="Client/dist/**" />
     <AdminEntryBundle Include="Client/dist/entry.kxh.*.js" />
     <AdditionalFiles Include="@(ClientFiles)" />

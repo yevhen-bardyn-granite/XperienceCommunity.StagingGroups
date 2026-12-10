@@ -18,6 +18,7 @@ using Microsoft.Extensions.Options;
 using Site.XperienceCustomization.Classes.StagingGroup;
 using Site.XperienceCustomization.Classes.StagingGroupPage;
 using Site.XperienceCustomization.Classes.StagingGroupContentItem;
+using Site.XperienceCustomization.Classes.StagingGroupSyncHistory;
 using Site.XperienceCustomization.Features.StagingGroups;
 
 
@@ -25,7 +26,7 @@ namespace Site.XperienceCustomization.Features.StagingGroups;
 
 public interface IStagingGroupStatusService
 {
-    Task<int> Queue(int groupId, DateTime? scheduledRestore, CancellationToken cancellationToken);
+    Task<int> Queue(int groupId, DateTime? scheduledRestore, bool includeDependencies, CancellationToken cancellationToken);
     Task<bool> RetryGroupRestore(int groupId, Guid runId, CancellationToken cancellationToken);
     Task<bool> ResolveInterrupted(int groupId, Guid runId, CancellationToken cancellationToken);
     Task RefreshAll(CancellationToken cancellationToken);
@@ -39,6 +40,7 @@ public sealed class StagingGroupStatusService(
     IInfoProvider<ContentItemInfo> contentItems,
     IInfoProvider<ContentLanguageInfo> languages,
     IInfoProvider<ContentItemLanguageMetadataInfo> metadata,
+    IInfoProvider<StagingGroupSyncHistoryInfo> historyEntries,
     IOptions<ContentSynchronizationOptions> synchronizationOptions,
     IStagingPageSynchronization synchronization,
     IAuthenticatedUserAccessor users,
@@ -47,7 +49,8 @@ public sealed class StagingGroupStatusService(
     ILogger<StagingGroupStatusService> logger) : IStagingGroupStatusService
 {
     private static readonly SemaphoreSlim UpdateLock = new(1, 1);
-    public async Task<int> Queue(int groupId, DateTime? scheduledRestore, CancellationToken cancellationToken)
+    public async Task<int> Queue(int groupId, DateTime? scheduledRestore, bool includeDependencies,
+        CancellationToken cancellationToken)
     {
         var source = synchronizationOptions.Value.Source;
         if (!StagingGroupContentSync.CanSend(synchronizationOptions.Value))
@@ -75,6 +78,9 @@ public sealed class StagingGroupStatusService(
             UserId = actor.UserID,
             Culture = CultureInfo.CurrentUICulture.Name,
             ScheduledUtc = scheduledRestore?.ToUniversalTime(),
+            IncludeDependencies = includeDependencies,
+            UseSharedJob = !includeDependencies,
+            HasGroupHistory = true,
             Snapshot = baseline,
             Items = items
         };
@@ -99,6 +105,7 @@ public sealed class StagingGroupStatusService(
 
             state.Attempt = null;
             state.Run = run;
+            await StagingGroupSyncHistory.RecordGroup(historyEntries, run, actor.UserName, state.Reconcile(snapshot), cancellationToken);
         }, cancellationToken);
         if (!queued) throw new StagingGroupPageUnavailableException("The staging group no longer exists.");
         return items.Count;
@@ -148,10 +155,13 @@ public sealed class StagingGroupStatusService(
             var run = state.Run;
             if (run?.Id != runId || !run.IsActive) return;
 
-            var item = run.Items.FirstOrDefault(item => !item.Restored);
-            if (item is null || !StagingGroupRunPresentation.NeedsReconciliation(item)) return;
+            var index = run.Items.FindIndex(item => !item.Restored);
+            if (index < 0 || !StagingGroupRunPresentation.NeedsReconciliation(run.Items[index])) return;
 
-            item.Error = "An administrator closed this run after checking the native Content Sync jobs.";
+            foreach (var jobItem in run.GetJobItems(index))
+            {
+                jobItem.Error = "An administrator closed this run after checking the native Content Sync jobs.";
+            }
             run.ConnectionError = null;
             run.Failed = true;
             resolved = true;
@@ -305,20 +315,25 @@ public sealed class StagingGroupStatusService(
                 var step = current.Items[index];
                 if (step.JobId != jobId || step.Restored) return;
                 current.ConnectionError = connectionError;
-                step.TargetStatus = observedStatus;
-                step.StatusUnconfirmed = unconfirmed;
+                var jobItems = current.GetJobItems(index);
+                foreach (var jobItem in jobItems)
+                {
+                    jobItem.TargetStatus = observedStatus;
+                    jobItem.StatusUnconfirmed = unconfirmed;
+                }
                 if (failed)
                 {
                     logger.LogWarning("Kentico job {JobId} failed for staging group {GroupId} run {RunId}",
                         jobId, groupId, run.Id);
-                    step.Error = targetFailed
+                    var message = targetFailed
                         ? "Kentico reported a restoration failure. Check the target Event log for details."
                         : "Kentico reported a synchronization failure on the source. Check the source Event log for details.";
+                    foreach (var jobItem in jobItems) jobItem.Error = message;
                     current.Failed = true;
                 }
                 else if (target?.Completed == true)
                 {
-                    step.Restored = true;
+                    foreach (var jobItem in jobItems) jobItem.Restored = true;
                     advanced = current;
                 }
             }, cancellationToken);
@@ -332,7 +347,8 @@ public sealed class StagingGroupStatusService(
         {
             var step = current.Items[index];
             if (step.SubmittingSinceUtc.HasValue || step.JobId.HasValue || step.Restored) return;
-            step.SubmittingSinceUtc = DateTime.UtcNow;
+            var claimedAt = DateTime.UtcNow;
+            foreach (var jobItem in current.GetJobItems(index)) jobItem.SubmittingSinceUtc = claimedAt;
             claimed = true;
         }, cancellationToken);
         if (!claimed) return;
@@ -346,13 +362,18 @@ public sealed class StagingGroupStatusService(
                 return;
             }
             var scheduled = index == 0 && run.ScheduledUtc > DateTime.UtcNow ? run.ScheduledUtc?.ToLocalTime() : null;
-            var submittedJob = await synchronization.StartQueued(item, actor, run.Culture, scheduled, cancellationToken);
+            var submitted = await synchronization.StartQueued(item, run, actor, scheduled, cancellationToken);
             await UpdateRun(groupId, run.Id, current =>
             {
-                current.Items[index].JobId = submittedJob;
-                current.Items[index].SubmittedUtc = DateTime.UtcNow;
-                current.Items[index].SubmittingSinceUtc = null;
-                current.Items[index].Error = null;
+                current.References = submitted.References;
+                var submittedAt = DateTime.UtcNow;
+                foreach (var jobItem in current.GetJobItems(index))
+                {
+                    jobItem.JobId = submitted.JobId;
+                    jobItem.SubmittedUtc = submittedAt;
+                    jobItem.SubmittingSinceUtc = null;
+                    jobItem.Error = null;
+                }
             }, CancellationToken.None);
         }
         catch (StagingGroupPageUnavailableException exception)
@@ -365,7 +386,12 @@ public sealed class StagingGroupStatusService(
             logger.LogWarning(exception, "Could not confirm submission of staging group {GroupId} run {RunId} item {ItemIndex}",
                 groupId, run.Id, index);
             await UpdateRun(groupId, run.Id, current =>
-                current.Items[index].Error = "Kentico job submission could not be confirmed.", CancellationToken.None);
+            {
+                foreach (var jobItem in current.GetJobItems(index))
+                {
+                    jobItem.Error = "Kentico job submission could not be confirmed.";
+                }
+            }, CancellationToken.None);
         }
     }
 
@@ -374,7 +400,7 @@ public sealed class StagingGroupStatusService(
         {
             var step = current.Items[index];
             if (step.JobId.HasValue || step.Restored) return;
-            step.Error = message;
+            foreach (var jobItem in current.GetJobItems(index)) jobItem.Error = message;
             current.Failed = true;
         }, cancellationToken);
 
@@ -384,7 +410,8 @@ public sealed class StagingGroupStatusService(
         try
         {
             error = await StagingSynchronizationStatusClient.MergeGroup(run.TargetUrl, secret,
-                new(run.Id, run.GroupGuid, run.Name, run.Items.Select(item => item.Member).ToArray()), cancellationToken);
+                new(run.Id, run.GroupGuid, run.Name, run.Items.Select(item => item.Member).ToArray(), run.References),
+                cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -447,11 +474,17 @@ public sealed class StagingGroupStatusService(
                 var current = snapshot ?? state.Run?.Snapshot;
                 if (current is not null)
                 {
+                    var previousRunId = state.Run?.Id;
                     await update(group, state, current);
                     var status = state.Reconcile(current);
                     var data = JsonSerializer.Serialize(state);
                     if (group.StagingGroupStatus != status || group.StagingGroupStatusData != data)
                     {
+                        if (group.StagingGroupStatus != status && state.Run is { HasGroupHistory: true } run
+                            && run.Id == previousRunId)
+                        {
+                            await StagingGroupSyncHistory.UpdateGroup(historyEntries, run, status, cancellationToken);
+                        }
                         group.StagingGroupStatus = status;
                         group.StagingGroupStatusData = data;
                         await groups.SetAsync(group, cancellationToken);

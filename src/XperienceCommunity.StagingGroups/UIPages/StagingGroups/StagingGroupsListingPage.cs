@@ -96,7 +96,7 @@ public sealed class StagingGroupsListingPage(
             PageConfiguration.TableActions.AddCommandWithConfirmation(
                 label: "Sync group", command: nameof(SyncGroup), icon: Icons.ArrowLeaveSquare,
                 confirmation: "Sync staging group",
-                confirmationDetail: "Restore group members one at a time in the next environment. The chosen restoration time applies to the first item. After every item has restored, the group and its membership will be updated on the target.",
+                confirmationDetail: "The chosen restoration time applies to the start of restoration in the next environment. After all items have restored, the group and its membership will be updated on the target.",
                 confirmationButton: "Sync group", title: "Sync group",
                 confirmationModel: typeof(StagingGroupSyncModel));
             var confirmation = PageConfiguration.TableActions.Last().ConfirmationConfiguration;
@@ -138,7 +138,7 @@ public sealed class StagingGroupsListingPage(
         FormChangeCommandArguments args, CancellationToken cancellationToken)
     {
         // Confirmation forms need an explicit change command to reevaluate
-        // server-side visibility rules when RestoreNow changes.
+        // server-side visibility rules when form values change.
         var model = new StagingGroupSyncModel();
         var context = new ModelEditFormContext<StagingGroupSyncModel> { EditedModel = model };
         // This public provider binds the posted values and evaluates visibility;
@@ -159,6 +159,10 @@ public sealed class StagingGroupsListingPage(
         {
             return response.AddErrorMessage("Choose when to restore the group on the target.");
         }
+        if (!bool.TryParse(model.IncludeDependencies, out var includeDependencies))
+        {
+            return response.AddErrorMessage("Choose which content to sync.");
+        }
         // Follow Kentico's native sync command: its date input binds the selected
         // instant and the engine receives the corresponding server-local value.
         DateTime? scheduledRestore = restoreNow ? null : model.ScheduledTime?.ToLocalTime();
@@ -173,7 +177,7 @@ public sealed class StagingGroupsListingPage(
 
         try
         {
-            var count = await status.Queue(id, scheduledRestore, cancellationToken);
+            var count = await status.Queue(id, scheduledRestore, includeDependencies, cancellationToken);
             if (count == 0) return response.AddInfoMessage("This staging group has no items to synchronize.");
 
             return ResponseFrom(new RowActionResult(reload: true, refetchAll: true))

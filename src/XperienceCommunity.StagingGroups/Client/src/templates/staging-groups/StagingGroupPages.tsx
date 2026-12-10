@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePageCommand, usePageCommandProvider } from '@kentico/xperience-admin-base';
-import { Button, ButtonColor, Dialog, Headline, HeadlineSize } from '@kentico/xperience-admin-components';
+import { Button, ButtonColor, ButtonSize, Dialog, Headline, HeadlineSize } from '@kentico/xperience-admin-components';
 import { Link, useNavigate } from 'react-router-dom';
 
 interface StagingPage {
@@ -224,32 +224,82 @@ export const StagingGroupPagesTemplate = ({
   return (
     <section className="staging-group-pages">
       <style>{`
-        .staging-group-pages { padding: 24px; }
-        .staging-group-pages p, .staging-group-pages th, .staging-group-pages td { color: #262626; }
-        .staging-group-pages__empty { padding: 32px 24px; margin-top: 24px; background: #f7f7f7; border-radius: 8px; }
-        .staging-group-pages__table-container { overflow-x: auto; margin-top: 24px; }
+        .staging-group-pages {
+          --group-details-border: var(--color-border-default, #dedce1);
+          box-sizing: border-box;
+          min-width: 0;
+          max-width: 100%;
+          padding: clamp(12px, 2vw, 24px);
+          color: var(--color-text-default-on-light, #262626);
+        }
+        .staging-group-pages__header, .staging-group-pages__heading { display: grid; justify-items: start; }
+        .staging-group-pages__header { gap: 16px; }
+        .staging-group-pages__heading { min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+        .staging-group-pages__heading > *, .staging-group-pages__run p { margin: 0; }
+        .staging-group-pages__run {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px 20px;
+          margin-top: 16px;
+        }
+        .staging-group-pages__run-text { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+        .staging-group-pages__run-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .staging-group-pages__empty { margin-top: 16px; }
+        .staging-group-pages__table-container { overflow: auto; margin-top: 16px; }
         .staging-group-pages__table { width: 100%; border-collapse: collapse; text-align: left; }
-        .staging-group-pages__table th, .staging-group-pages__table td { padding: 16px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-        .staging-group-pages__guid { display: block; margin-top: 4px; color: #666; }
-        .staging-group-pages__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .staging-group-pages__table th, .staging-group-pages__table td { padding: 12px 16px; vertical-align: top; }
+        .staging-group-pages__table th { white-space: nowrap; }
+        .staging-group-pages__table thead, .staging-group-pages__table tbody tr:not(:last-child) {
+          border-bottom: 1px solid var(--group-details-border);
+        }
+        .staging-group-pages__item { width: 28%; min-width: 11rem; overflow-wrap: anywhere; }
+        .staging-group-pages__location { min-width: 8rem; overflow-wrap: anywhere; }
+        .staging-group-pages__status { min-width: 7rem; overflow-wrap: anywhere; }
+        .staging-group-pages__secondary {
+          display: block;
+          margin-top: 4px;
+          color: var(--color-text-secondary-on-light, #5c5a60);
+          overflow-wrap: anywhere;
+        }
+        .staging-group-pages__added { display: grid; gap: 4px; white-space: nowrap; }
+        .staging-group-pages__added .staging-group-pages__secondary { margin-top: 0; }
+        .staging-group-pages__action-column { width: 1%; }
+        .staging-group-pages__actions { display: grid; grid-template-columns: max-content; gap: 6px; }
+        .staging-group-pages__actions > button { width: 100%; justify-content: flex-start; }
       `}</style>
-      <Button label="Back to staging groups" color={ButtonColor.Secondary} onClick={() => navigate(backUrl)} />
-      <Headline size={HeadlineSize.L}>{groupName}</Headline>
-      <p>{items.length} {items.length === 1 ? 'item' : 'items'} in this group</p>
-      {run && <p role="status"><strong>{run.status}</strong> · {run.restored} of {run.total} restored
-        {run.error && <small className="staging-group-pages__guid">{run.error}</small>}
-      </p>}
-      {run?.active && <p>This staging group is locked until the sync run finishes.</p>}
-      {run?.needsReconciliation && canResolveInterrupted && canSynchronize &&
-        <Button label="Close interrupted run" color={ButtonColor.Secondary} onClick={() => setConfirmCloseRun(true)} />}
-      {run?.canRetryGroupRestore && canSynchronize &&
-        <Button label="Retry group restoration" color={ButtonColor.Secondary}
-          inProgress={retryingRestore} onClick={retryGroupRestore} />}
+      <header className="staging-group-pages__header">
+        <Button label="Back to staging groups" size={ButtonSize.S} color={ButtonColor.Secondary} onClick={() => navigate(backUrl)} />
+        <div className="staging-group-pages__heading">
+          <Headline size={HeadlineSize.L}>{groupName}</Headline>
+          <p>{items.length} {items.length === 1 ? 'item' : 'items'} in this group</p>
+        </div>
+      </header>
+      {run && (
+        <div className="staging-group-pages__run">
+          <div className="staging-group-pages__run-text">
+            <p role="status"><strong>{run.status}</strong> · {run.restored} of {run.total} restored
+              {run.error && <small className="staging-group-pages__secondary">{run.error}</small>}
+            </p>
+            {run.active && <p>This staging group is locked until the sync run finishes.</p>}
+          </div>
+          {canSynchronize && ((run.needsReconciliation && canResolveInterrupted) || run.canRetryGroupRestore) &&
+            <div className="staging-group-pages__run-actions">
+              {run.needsReconciliation && canResolveInterrupted &&
+                <Button label="Close interrupted run" size={ButtonSize.S} color={ButtonColor.Secondary}
+                  onClick={() => setConfirmCloseRun(true)} />}
+              {run.canRetryGroupRestore &&
+                <Button label="Retry group restoration" size={ButtonSize.S} color={ButtonColor.Secondary}
+                  inProgress={retryingRestore} onClick={retryGroupRestore} />}
+            </div>}
+        </div>
+      )}
       {runError && <p role="alert">{runError}</p>}
       {removedRunItems.length > 0 && <ul aria-label="Run entries since removed from this group">
         {removedRunItems.map(item => <li key={`${item.member.kind}-${item.membershipId}`}>
           Removed member ({item.member.language}) · {item.status}
-          {item.error && <small className="staging-group-pages__guid">{item.error}</small>}
+          {item.error && <small className="staging-group-pages__secondary">{item.error}</small>}
         </li>)}
       </ul>}
       {items.length === 0 ? (
@@ -258,34 +308,53 @@ export const StagingGroupPagesTemplate = ({
           {' '}or select items in Content hub and use the same action in its selection toolbar.
         </div>
       ) : (
-        <div className="staging-group-pages__table-container">
+        <div className="staging-group-pages__table-container" role="region" aria-label="Group items" tabIndex={0}>
           <table className="staging-group-pages__table">
-            <thead><tr><th scope="col">Item</th><th scope="col">Type</th><th scope="col">Location</th><th scope="col">Language</th><th scope="col">Added</th>{run && <th scope="col">Group sync</th>}{(canDelete || canSynchronize) && <th scope="col">Actions</th>}</tr></thead>
+            <thead>
+              <tr>
+                <th scope="col" className="staging-group-pages__item">Item</th>
+                <th scope="col">Type</th>
+                <th scope="col" className="staging-group-pages__location">Location</th>
+                <th scope="col">Language</th>
+                <th scope="col">Added</th>
+                {run && <th scope="col" className="staging-group-pages__status">Group sync</th>}
+                {(canDelete || canSynchronize) && <th scope="col" className="staging-group-pages__action-column">Actions</th>}
+              </tr>
+            </thead>
             <tbody>
               {items.map(page => {
                 const progress = runItems.get(`${page.kind}-${page.id}`);
+                const added = new Date(page.addedWhen);
                 return (
-                <tr key={`${page.kind}-${page.id}`}>
-                  <td>
-                    {page.editUrl ? <Link to={page.editUrl}>{page.title}</Link> : page.title}
-                    <small className="staging-group-pages__guid">{page.pageGuid}</small>
-                  </td>
-                  <td>{page.kind === 'ContentItem' ? 'Content hub item' : 'Page'}</td>
-                  <td>{page.channel}</td>
-                  <td>{page.language}</td>
-                  <td>{new Date(page.addedWhen).toLocaleString()}</td>
-                  {run && <td>{progress?.status ?? 'Outside this run'}
-                    {progress?.error && <small className="staging-group-pages__guid">{progress.error}</small>}
-                  </td>}
-                  {(canDelete || canSynchronize) && <td><div className="staging-group-pages__actions">
-                    {canSynchronize && <Button label="Sync to next environment" icon="xp-arrows" color={ButtonColor.Secondary}
-                      disabled={!page.editUrl || startingSync || removing}
-                      onClick={() => { setSyncError(null); setSyncProgress(null); setSyncGuid(null); setPendingSync(page); }} />}
-                    {canDelete && <Button label="Remove from group" icon="xp-bin" destructive color={ButtonColor.Secondary}
-                      disabled={removing || startingSync || run?.active}
-                      onClick={() => { setError(null); setPendingRemoval(page); }} />}
-                  </div></td>}
-                </tr>
+                  <tr key={`${page.kind}-${page.id}`}>
+                    <td className="staging-group-pages__item">
+                      {page.editUrl ? <Link to={page.editUrl}>{page.title}</Link> : page.title}
+                      <small className="staging-group-pages__secondary">{page.pageGuid}</small>
+                    </td>
+                    <td>{page.kind === 'ContentItem' ? 'Content hub item' : 'Page'}</td>
+                    <td className="staging-group-pages__location">{page.channel}</td>
+                    <td>{page.language}</td>
+                    <td>
+                      <time className="staging-group-pages__added" dateTime={page.addedWhen}>
+                        <span>{added.toLocaleDateString()}</span>
+                        <small className="staging-group-pages__secondary">{added.toLocaleTimeString()}</small>
+                      </time>
+                    </td>
+                    {run && <td className="staging-group-pages__status">
+                      {progress?.status ?? 'Outside this run'}
+                      {progress?.error && <small className="staging-group-pages__secondary">{progress.error}</small>}
+                    </td>}
+                    {(canDelete || canSynchronize) && <td className="staging-group-pages__action-column">
+                      <div className="staging-group-pages__actions">
+                        {canSynchronize && <Button label="Sync to next environment" icon="xp-arrows" size={ButtonSize.S}
+                          color={ButtonColor.Secondary} disabled={!page.editUrl || startingSync || removing}
+                          onClick={() => { setSyncError(null); setSyncProgress(null); setSyncGuid(null); setPendingSync(page); }} />}
+                        {canDelete && <Button label="Remove from group" icon="xp-bin" size={ButtonSize.S} destructive
+                          color={ButtonColor.Secondary} disabled={removing || startingSync || run?.active}
+                          onClick={() => { setError(null); setPendingRemoval(page); }} />}
+                      </div>
+                    </td>}
+                  </tr>
                 );
               })}
             </tbody>

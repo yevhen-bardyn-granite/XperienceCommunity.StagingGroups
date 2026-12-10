@@ -11,8 +11,11 @@ public sealed record StagingGroupSnapshot(string Fingerprint, bool HasUnsentDraf
 
 public sealed record StagingGroupTransferMember(string Kind, Guid Guid, string Language);
 
+public sealed record StagingGroupTransferReference(StagingGroupTransferMember Source, Guid SourceVersionGuid,
+    StagingGroupTransferMember Target, Guid FieldGuid, Guid ReferenceGuid);
+
 public sealed record StagingGroupTransfer(Guid RunId, Guid GroupGuid, string Name,
-    IReadOnlyList<StagingGroupTransferMember> Members);
+    IReadOnlyList<StagingGroupTransferMember> Members, IReadOnlyList<StagingGroupTransferReference>? References = null);
 
 public sealed class StagingGroupRunItem
 {
@@ -21,6 +24,8 @@ public sealed class StagingGroupRunItem
     public required int ContentItemId { get; init; }
     public required int LanguageId { get; init; }
     public required int ContentScopeId { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string Path { get; init; } = string.Empty;
     public Guid? JobId { get; set; }
     public DateTime? SubmittingSinceUtc { get; set; }
     public DateTime? SubmittedUtc { get; set; }
@@ -39,6 +44,12 @@ public sealed class StagingGroupRun
     public required int UserId { get; init; }
     public required string Culture { get; init; }
     public DateTime? ScheduledUtc { get; init; }
+    // Runs saved before the option was introduced included dependencies.
+    public bool IncludeDependencies { get; init; } = true;
+    // Older runs keep their original job layout, including any job already submitted.
+    public bool UseSharedJob { get; init; }
+    public bool HasGroupHistory { get; init; }
+    public IReadOnlyList<StagingGroupTransferReference>? References { get; set; }
     public required StagingGroupSnapshot Snapshot { get; init; }
     public required List<StagingGroupRunItem> Items { get; init; }
     public bool Merged { get; set; }
@@ -47,6 +58,7 @@ public sealed class StagingGroupRun
     public string? ConnectionError { get; set; }
     public bool IsActive => !Merged && !Failed;
     public int RestoredCount => Items.Count(item => item.Restored);
+    internal IReadOnlyList<StagingGroupRunItem> GetJobItems(int index) => UseSharedJob ? Items : [Items[index]];
     internal bool CanRetryGroupRestore => IsActive && MergeError is not null && Items.Count > 0 && RestoredCount == Items.Count;
 }
 

@@ -1,6 +1,6 @@
 # Staging Groups for Xperience by Kentico
 
-Staging Groups lets editors collect website pages and reusable Content Hub items, track their sequential restoration, and update the group on the next environment after its members restore. This preview targets .NET 10 and was built against Xperience by Kentico 31.10.2. With Xperience by Kentico 31.11.0, the package passed a smoke test for restore, publish, controller discovery, CMS object registration, and inclusion of the admin bundle and deployment schema.
+Staging Groups lets editors collect website pages and reusable Content Hub items, track their restoration, and update the group on the next environment after its members restore. This preview targets .NET 10 and Xperience by Kentico 31.11.0.
 
 Licensed under the MIT License. [Source repository](https://github.com/yevhen-bardyn-granite/XperienceCommunity.StagingGroups)
 
@@ -20,9 +20,13 @@ Install [`XperienceCommunity.StagingGroups`](https://www.nuget.org/packages/Xper
 
 2. Configure native [Kentico Content Sync](https://docs.kentico.com/documentation/developers-and-admins/configuration/content-sync-configuration) for the Source and Target. Supply the target HTTPS URL and matching secret through your host's configuration. The website page and Content Hub add-to-group actions become available on environments configured to send content.
 
-3. Start each host. The package automatically installs the module and its four CMS classes during Kentico initialization. On later starts it adds any missing fields while preserving group records and memberships. Open **Content management → Staging groups** and grant the relevant roles access.
+3. Start each host. The package automatically installs the module and its five CMS classes during Kentico initialization. On later starts it adds any missing fields while preserving group records and memberships. Open **Content management → Staging groups** and grant the relevant roles access.
 
 The package includes the compiled admin client. Package consumers build only their .NET project.
+
+On the source instance, **Sync group** offers **Only items in group** and **Items with their dependencies**. Group-only sync restores the selected members together. Including dependencies can transfer content outside the group and take longer. Install this preview on both environments for groups with links between different languages.
+
+In **Staging groups → Sync history**, each new group run has a **Details** action that shows its website pages and Content Hub items as recorded when the run was queued. Search by group name, item title, or page path, including items inside a group. Individual website page syncs also appear in the listing. Grant the **ViewSyncHistory** permission to roles that need access to the audit log.
 
 ## Advanced deployment with restricted database permissions
 

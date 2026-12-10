@@ -7,6 +7,7 @@ using CMS.ContentEngine;
 using CMS.ContentEngine.Internal;
 using CMS.ContentSynchronization;
 using CMS.DataEngine;
+using CMS.Helpers;
 using CMS.Membership;
 using CMS.Websites;
 using CMS.Websites.Internal;
@@ -31,12 +32,15 @@ public sealed class StagingGroupMergeController(
     IInfoProvider<StagingGroupContentItemInfo> items,
     IInfoProvider<WebPageItemInfo> webPages,
     IInfoProvider<ContentItemInfo> contentItems,
+    IInfoProvider<ContentItemCommonDataInfo> commonData,
+    IInfoProvider<ContentItemReferenceInfo> references,
     IInfoProvider<ContentLanguageInfo> languages,
     IInfoProvider<ContentItemLanguageMetadataInfo> variants,
     IInfoProvider<UserInfo> users,
     ILogger<StagingGroupMergeController> logger) : ControllerBase
 {
     [HttpPost]
+    [HttpPost("/" + StagingSynchronizationStatusClient.GroupMergeWithReferencesRoute)]
     public async Task<IActionResult> Merge(StagingGroupTransfer request, CancellationToken cancellationToken)
     {
         var target = options.Value.Target;
@@ -52,9 +56,10 @@ public sealed class StagingGroupMergeController(
 
         var name = request.Name?.Trim();
         if (request.RunId == Guid.Empty || request.GroupGuid == Guid.Empty || name is not { Length: > 0 and <= 200 }
-            || request.Members is not { Count: > 0 } || request.Members.Any(member => member is null
-                || member.Guid == Guid.Empty || string.IsNullOrWhiteSpace(member.Language)
-                || member.Kind is not (StagingGroupItemKinds.Page or StagingGroupItemKinds.ContentItem)))
+            || request.Members is not { Count: > 0 } || request.Members.Any(member => !IsValidMember(member))
+            || request.References?.Any(reference => reference is null
+                || !IsValidMember(reference.Source) || !IsValidMember(reference.Target)
+                || reference.SourceVersionGuid == Guid.Empty || reference.ReferenceGuid == Guid.Empty) == true)
         {
             return BadRequest();
         }
@@ -75,14 +80,23 @@ public sealed class StagingGroupMergeController(
         }
     }
 
+    private static bool IsValidMember(StagingGroupTransferMember? member) =>
+        member is not null && member.Guid != Guid.Empty && !string.IsNullOrWhiteSpace(member.Language)
+        && member.Kind is StagingGroupItemKinds.Page or StagingGroupItemKinds.ContentItem;
+
     private async Task MergeCore(StagingGroupTransfer request, string name, CancellationToken cancellationToken)
     {
         using var connection = new CMSConnectionScope(true);
         connection.Open();
         connection.Connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+        HashSet<string> cacheKeys = [];
         try
         {
             var members = await ResolveMembers(request.Members, cancellationToken);
+            if (request.References is { Count: > 0 } links)
+            {
+                await RestoreReferences(members, links, cacheKeys, cancellationToken);
+            }
             var candidates = (await StagingGroupWrites.LockedGroups(groups)
                 .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken)).ToList();
             var matches = candidates.Where(group => StagingGroupWrites.NameMatches(group, name)).Take(2).ToList();
@@ -125,6 +139,59 @@ public sealed class StagingGroupMergeController(
             connection.Connection.RollbackTransaction();
             throw;
         }
+        CacheHelper.TouchKeys(cacheKeys);
+    }
+
+    private async Task RestoreReferences(IReadOnlyCollection<ResolvedMember> members,
+        IReadOnlyList<StagingGroupTransferReference> links, HashSet<string> cacheKeys,
+        CancellationToken cancellationToken)
+    {
+        var approvedMembers = members.ToLookup(member => (member.Kind, member.Guid, member.Language.ToUpperInvariant()));
+        foreach (var versionLinks in links.GroupBy(link => link.SourceVersionGuid))
+        {
+            var version = await commonData.GetAsync(versionLinks.Key, cancellationToken);
+            if (version is null || version.ContentItemCommonDataVersionStatus is not (VersionStatus.Published or VersionStatus.Unpublished))
+            {
+                throw new StagingGroupPageUnavailableException("A version needed to restore group references is no longer available on the target.");
+            }
+
+            var existing = (await references.Get()
+                .WhereEquals(nameof(ContentItemReferenceInfo.ContentItemReferenceSourceCommonDataID), version.ContentItemCommonDataID)
+                .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken))
+                .Select(reference => (reference.ContentItemReferenceTargetItemID, reference.ContentItemReferenceGroupGUID))
+                .ToHashSet();
+            foreach (var link in versionLinks)
+            {
+                var source = approvedMembers[(link.Source.Kind, link.Source.Guid, link.Source.Language.ToUpperInvariant())]
+                    .FirstOrDefault();
+                var destination = approvedMembers[(link.Target.Kind, link.Target.Guid, link.Target.Language.ToUpperInvariant())]
+                    .FirstOrDefault();
+                if (source is null || destination is null || source.ContentId != version.ContentItemCommonDataContentItemID
+                    || source.LanguageId != version.ContentItemCommonDataContentLanguageID)
+                {
+                    throw new StagingGroupPageUnavailableException("A group reference does not match the restored members and language.");
+                }
+
+                if (existing.Add((destination.ContentId, link.FieldGuid)))
+                {
+                    await references.SetAsync(new ContentItemReferenceInfo
+                    {
+                        ContentItemReferenceGUID = link.ReferenceGuid,
+                        ContentItemReferenceSourceCommonDataID = version.ContentItemCommonDataID,
+                        ContentItemReferenceTargetItemID = destination.ContentId,
+                        ContentItemReferenceGroupGUID = link.FieldGuid
+                    }, cancellationToken);
+                }
+
+                cacheKeys.Add($"contentitem|byid|{source.ContentId}");
+                cacheKeys.Add($"contentitem|byid|{source.ContentId}|{source.Language}");
+                if (source.PageId is { } pageId)
+                {
+                    cacheKeys.Add($"webpageitem|byid|{pageId}");
+                    cacheKeys.Add($"webpageitem|byid|{pageId}|{source.Language}");
+                }
+            }
+        }
     }
 
     private async Task<List<ResolvedMember>> ResolveMembers(IReadOnlyList<StagingGroupTransferMember> members,
@@ -158,7 +225,8 @@ public sealed class StagingGroupMergeController(
                     throw new StagingGroupPageUnavailableException(
                         $"Target content {member.Guid:D} in language {member.Language} could not be resolved.");
                 }
-                resolved.Add(new(member.Guid, language.ContentLanguageName, target.ChannelId));
+                resolved.Add(new(member.Kind, member.Guid, language.ContentLanguageName, target.ChannelId,
+                    target.ContentId, language.ContentLanguageID, target.PageId));
             }
         }
         return resolved;
@@ -177,7 +245,7 @@ public sealed class StagingGroupMergeController(
             foreach (var page in matches)
             {
                 targets.Add((StagingGroupItemKinds.Page, page.WebPageItemGUID),
-                    new(page.WebPageItemContentItemID, page.WebPageItemWebsiteChannelID));
+                    new(page.WebPageItemContentItemID, page.WebPageItemWebsiteChannelID, page.WebPageItemID));
             }
         }
         var itemGuids = members.Where(member => member.Kind == StagingGroupItemKinds.ContentItem)
@@ -189,7 +257,7 @@ public sealed class StagingGroupMergeController(
                 .GetEnumerableTypedResultAsync(cancellationToken: cancellationToken);
             foreach (var item in matches)
             {
-                targets.Add((StagingGroupItemKinds.ContentItem, item.ContentItemGUID), new(item.ContentItemID, null));
+                targets.Add((StagingGroupItemKinds.ContentItem, item.ContentItemGUID), new(item.ContentItemID, null, null));
             }
         }
         return targets;
@@ -233,6 +301,7 @@ public sealed class StagingGroupMergeController(
         }
     }
 
-    private sealed record TargetContent(int ContentId, int? ChannelId);
-    private sealed record ResolvedMember(Guid Guid, string Language, int? ChannelId);
+    private sealed record TargetContent(int ContentId, int? ChannelId, int? PageId);
+    private sealed record ResolvedMember(string Kind, Guid Guid, string Language, int? ChannelId,
+        int ContentId, int LanguageId, int? PageId);
 }

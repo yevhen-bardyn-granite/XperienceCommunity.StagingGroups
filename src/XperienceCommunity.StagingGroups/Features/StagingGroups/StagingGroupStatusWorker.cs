@@ -11,6 +11,8 @@ public sealed class StagingGroupStatusWorker(IServiceScopeFactory scopes, ILogge
 
     internal void MarkSchemaReady() => schemaReady.TrySetResult();
 
+    internal Task WaitForSchema(CancellationToken cancellationToken) => schemaReady.Task.WaitAsync(cancellationToken);
+
     internal void RequestRefresh()
     {
         lock (refreshRequested)
@@ -21,7 +23,7 @@ public sealed class StagingGroupStatusWorker(IServiceScopeFactory scopes, ILogge
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try { await schemaReady.Task.WaitAsync(stoppingToken); }
+        try { await WaitForSchema(stoppingToken); }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
 
         while (!stoppingToken.IsCancellationRequested)

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cms.class>
+  <ClassDisplayName>Staging Group Sync History</ClassDisplayName>
+  <ClassFormDefinition>
+    <form>
+      <field column="SyncHistoryID" columntype="integer" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910001" isPK="true" />
+      <field column="SyncHistoryJobGuid" columntype="guid" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910002" />
+      <field column="SyncHistoryPageGuid" columntype="guid" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910003" />
+      <field column="SyncHistoryPageTitle" columntype="text" columnsize="600" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910004" />
+      <field column="SyncHistoryPagePath" columntype="text" columnsize="1000" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910005" />
+      <field column="SyncHistoryLanguage" columntype="text" columnsize="200" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910006" />
+      <field column="SyncHistoryActor" columntype="text" columnsize="450" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910007" />
+      <field column="SyncHistoryMethod" columntype="text" columnsize="50" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910008" />
+      <field column="SyncHistorySubmittedUtc" columntype="datetime" columnprecision="7" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910009" />
+      <field allowempty="true" column="SyncHistoryScheduledUtc" columntype="datetime" columnprecision="7" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910010" />
+      <field allowempty="true" column="SyncHistoryRestoredUtc" columntype="datetime" columnprecision="7" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910011" />
+      <field column="SyncHistoryStatus" columntype="text" columnsize="50" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910012" />
+      <field column="SyncHistoryNextCheckUtc" columntype="datetime" columnprecision="7" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910013" />
+      <field column="SyncHistoryTargetUrl" columntype="text" columnsize="1000" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910014" />
+      <field allowempty="true" column="SyncHistoryGroupRunGuid" columntype="guid" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910015" />
+      <field allowempty="true" column="SyncHistoryItemKind" columntype="text" columnsize="50" enabled="true" guid="95323d6d-6128-4fc7-b413-78adb9910016" />
+    </form>
+  </ClassFormDefinition>
+  <ClassGUID>95323d6d-6128-4fc7-b413-78adb9910100</ClassGUID>
+  <ClassHasUnmanagedDbSchema>False</ClassHasUnmanagedDbSchema>
+  <ClassName>Site.StagingGroupSyncHistory</ClassName>
+  <ClassResourceID>
+    <CodeName>StagingGroups</CodeName>
+    <GUID>2bb816d9-9bd4-4fd5-b905-73a21d17b9cc</GUID>
+    <ObjectType>cms.resource</ObjectType>
+  </ClassResourceID>
+  <ClassTableName>SITE_StagingGroupSyncHistory</ClassTableName>
+  <ClassType>Other</ClassType>
+</cms.class>

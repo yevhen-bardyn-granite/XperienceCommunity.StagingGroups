@@ -22,8 +22,10 @@ public sealed class StagingGroupStatusModule() : Module(nameof(StagingGroupStatu
         parameters.Services.AddScoped<IStagingPageSynchronization, StagingPageSynchronization>();
         parameters.Services.AddScoped<IStagingGroupStatusService, StagingGroupStatusService>();
         parameters.Services.AddSingleton<StagingGroupSchemaInstaller>();
+        parameters.Services.AddSingleton<StagingGroupSyncHistory>();
         parameters.Services.AddSingleton<StagingGroupStatusWorker>();
         parameters.Services.AddHostedService(services => services.GetRequiredService<StagingGroupStatusWorker>());
+        parameters.Services.AddHostedService<StagingGroupSyncHistoryWorker>();
     }
 
     protected override void OnInit(ModuleInitParameters parameters)
