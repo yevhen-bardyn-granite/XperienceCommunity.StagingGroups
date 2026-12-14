@@ -8,7 +8,7 @@
     <AdminOrgName>staginggroups</AdminOrgName>
     <DefaultItemExcludes>$(DefaultItemExcludes);Client/node_modules/**</DefaultItemExcludes>
     <PackageId>XperienceCommunity.StagingGroups</PackageId>
-    <Version>0.1.0-preview.18</Version>
+    <Version>0.1.0-preview.19</Version>
     <Title>Staging Groups for Xperience by Kentico</Title>
     <Authors>Yevhen Bardyn</Authors>
     <Description>Group pages and reusable content items for Content Sync in Xperience by Kentico.</Description>
@@ -19,12 +19,12 @@
     <RepositoryUrl>https://github.com/yevhen-bardyn-granite/XperienceCommunity.StagingGroups</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Adds sync scope selection, restores in-group references, and adds searchable group run history with a Details action. Targets Xperience by Kentico 31.11.0 and .NET 10.</PackageReleaseNotes>
+    <PackageReleaseNotes>Updates Staging Groups for Xperience by Kentico 32.0.0 and .NET 10.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Kentico.Xperience.Admin" Version="31.11.0" />
-    <PackageReference Include="Kentico.Xperience.WebApp" Version="31.11.0" />
+    <PackageReference Include="Kentico.Xperience.Admin" Version="32.0.0" />
+    <PackageReference Include="Kentico.Xperience.WebApp" Version="32.0.0" />
     <ClientFiles Include="Client/dist/**" />
     <AdminEntryBundle Include="Client/dist/entry.kxh.*.js" />
     <AdditionalFiles Include="@(ClientFiles)" />

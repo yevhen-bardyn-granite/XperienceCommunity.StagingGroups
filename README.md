@@ -1,6 +1,6 @@
 # Staging Groups for Xperience by Kentico
 
-Staging Groups lets editors collect website pages and reusable Content Hub items, track their restoration, and update the group on the next environment after its members restore. This preview targets .NET 10 and Xperience by Kentico 31.11.0.
+Staging Groups lets editors collect website pages and reusable Content Hub items, track their restoration, and update the group on the next environment after its members restore. This preview targets .NET 10 and Xperience by Kentico 32.0.0.
 
 Licensed under the MIT License. [Source repository](https://github.com/yevhen-bardyn-granite/XperienceCommunity.StagingGroups)
 
